@@ -13,9 +13,11 @@
 #define KDC_CREDS_FILE SRC_DIR "creds/kdc.txt"
 
 #define BUFFER_SIZE 1024
+#define MAX_RESPONSE_SIZE 1024 * 8
 #define MAX_VALUE_SIZE 1024
 
 static Steel_Hashmap *hashmap = NULL;
+static Steel_Hashmap *nonce_hashmap = NULL;
 
 static char *handle_client_request(char *request) {
   Steel_Hashmap *client_hashmap = parse_string(request);
@@ -25,19 +27,29 @@ static char *handle_client_request(char *request) {
     return NULL;
   }
   State state = atoi(Steel_Hashmap_Lookup(client_hashmap, "state"));
+  char *name = Hashmap_Lookup_Or_Null(client_hashmap, "name");
+  if (!name) {
+    return NULL;
+  }
+
+  char *response = (char *)malloc(sizeof(char) * MAX_RESPONSE_SIZE);
+  response[0] = 0;
 
   if (state == State_Unauthenticated) {
+    // Generate nonce for 'challenge response protocol'
     unsigned char nonce_bytes[MAX_VALUE_SIZE];
     keyden_gen_rand_key(nonce_bytes, KEY_SIZE);
     char *nonce = convert_to_hex(nonce_bytes, KEY_SIZE);
-    printf("debug: nonce '%s'\n", nonce);
-    // generate nonce
-    // store nonce for user in some hashmap
-    // send nonce back to user
+    // Store nonce for user in 'nonce_hashmap'
+    Steel_Hashmap_Insert(nonce_hashmap, (void *)name, (void *)nonce);
+    // Encrypt the response
+    snprintf(response, MAX_RESPONSE_SIZE, "state=%d,nonce=%s",
+             State_Challenge_Initiated, nonce);
+    printf("response '%s'\n", response);
     free(nonce);
   }
 
-  return "hello from server";
+  return response;
 }
 
 static void *handle_client(void *arg) {
@@ -67,6 +79,7 @@ static void *handle_client(void *arg) {
 
 int main() {
   hashmap = parse_file(KDC_CREDS_FILE);
+  nonce_hashmap = Steel_Hashmap_Init();
   int server_fd, *new_socket;
   struct sockaddr_in address;
   socklen_t addrlen = sizeof(address);
@@ -125,6 +138,5 @@ int main() {
 
   // Close the server socket (unreachable)
   close(server_fd);
-  Steel_Hashmap_Free(hashmap);
   return 0;
 }
