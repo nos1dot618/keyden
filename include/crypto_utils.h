@@ -10,7 +10,16 @@
 #define IV_SIZE 12
 #define TAG_SIZE 16
 
-#define keyden_gen_rand_key(key, size) ((RAND_bytes(key, size))
+#define keyden_gen_rand_key(key, size) (RAND_bytes(key, size))
+
+char *convert_to_hex(const unsigned char *bytes, size_t size) {
+  char *hex_out = (char *)malloc(sizeof(unsigned char) * (2 * size + 1));
+  for (size_t i = 0; i < size; i++) {
+    sprintf(&hex_out[i * 2], "%02x", bytes[i]);
+  }
+  hex_out[size * 2] = 0;
+  return hex_out;
+}
 
 // Encrypt using AES-GCM
 int keyden_encrypt_aes_gcm(const unsigned char *plaintext, int plaintext_len,

@@ -1,17 +1,26 @@
 #include <arpa/inet.h>
+#include <common.h>
+#include <creds_parser.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-#define SERVER_IP "127.0.0.1"
-#define PORT 8080
-#define BUFFER_SIZE 1024
+#define IP "127.0.0.1"
+#define KDC_PORT 8080
 
-int main() {
+#define MAX_RESPONSE_SIZE 1024 * 8
+#define MAX_FILE_PATH_SIZE 1024
+#define MAX_MESSAGE_SIZE 1024
+
+static State state = State_Unauthenticated;
+static char *name = "alice";
+static Steel_Hashmap *hashmap = NULL;
+static char *secret_key = NULL;
+
+static char *send_message(const char *ip, const int port, const char *message) {
   int sock;
   struct sockaddr_in server_addr;
-  char buffer[BUFFER_SIZE] = {0};
 
   // Create socket
   if ((sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
@@ -20,10 +29,10 @@ int main() {
   }
 
   server_addr.sin_family = AF_INET;
-  server_addr.sin_port = htons(PORT);
+  server_addr.sin_port = htons(port);
 
   // Convert IPv4 address from text to binary
-  if (inet_pton(AF_INET, SERVER_IP, &server_addr.sin_addr) <= 0) {
+  if (inet_pton(AF_INET, ip, &server_addr.sin_addr) <= 0) {
     perror("error: invalid address/address not supported");
     exit(EXIT_FAILURE);
   }
@@ -35,15 +44,38 @@ int main() {
   }
 
   // Send message
-  char *message = "hello from client";
   send(sock, message, strlen(message), 0);
 
   // Receive response
-  read(sock, buffer, BUFFER_SIZE);
-  printf("info: message from server '%s'\n", buffer);
+  char *buffer = (char *)malloc(sizeof(char) * MAX_RESPONSE_SIZE);
+  memset(buffer, 0, MAX_RESPONSE_SIZE);
+  read(sock, buffer, MAX_RESPONSE_SIZE);
 
   // Close socket
   close(sock);
+  return buffer;
+}
+
+int main(int argc, char *argv[]) {
+  if (argc > 1) {
+    name = argv[1];
+  }
+
+  char creds_filepath[MAX_FILE_PATH_SIZE] = {0};
+  snprintf(creds_filepath, sizeof(creds_filepath), SRC_DIR "creds/%s.txt",
+           name);
+
+  hashmap = parse_file(creds_filepath);
+  secret_key = (char *)Steel_Hashmap_Lookup(hashmap, "secret_key");
+
+  if (state == State_Unauthenticated) {
+    char message[MAX_MESSAGE_SIZE] = {0};
+    snprintf(message, sizeof(message), "state=%d,name=%s,secret_key=%s", state,
+             name, secret_key);
+    char *response = send_message(IP, KDC_PORT, message);
+    printf("info: message from server '%s'\n", response);
+    free(response);
+  }
 
   return 0;
 }

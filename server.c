@@ -1,7 +1,7 @@
 #include <arpa/inet.h>
+#include <common.h>
 #include <creds_parser.h>
 #include <crypto_utils.h>
-#include <ctype.h>
 #include <hashmap.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,13 +9,38 @@
 #include <unistd.h>
 
 #define PORT 8080
-#define BUFFER_SIZE 1024
 #define CONNS 5
 #define KDC_CREDS_FILE SRC_DIR "creds/kdc.txt"
 
-static Steel_Hashmap *hashmap;
+#define BUFFER_SIZE 1024
+#define MAX_VALUE_SIZE 1024
 
-void *handle_client(void *arg) {
+static Steel_Hashmap *hashmap = NULL;
+
+static char *handle_client_request(char *request) {
+  Steel_Hashmap *client_hashmap = parse_string(request);
+
+  if (Steel_Hashmap_Find(client_hashmap, "state") == 0) {
+    printf("error: parameter 'state' not found in client request\n");
+    return NULL;
+  }
+  State state = atoi(Steel_Hashmap_Lookup(client_hashmap, "state"));
+
+  if (state == State_Unauthenticated) {
+    unsigned char nonce_bytes[MAX_VALUE_SIZE];
+    keyden_gen_rand_key(nonce_bytes, KEY_SIZE);
+    char *nonce = convert_to_hex(nonce_bytes, KEY_SIZE);
+    printf("debug: nonce '%s'\n", nonce);
+    // generate nonce
+    // store nonce for user in some hashmap
+    // send nonce back to user
+    free(nonce);
+  }
+
+  return "hello from server";
+}
+
+static void *handle_client(void *arg) {
   int client_socket = *(int *)arg;
   free(arg); // Free allocated memory for socket descriptor
 
@@ -24,26 +49,24 @@ void *handle_client(void *arg) {
 
   // Receive message from client
   read(client_socket, buffer, BUFFER_SIZE);
-  printf("info: message from client '%s'\n", buffer);
-
-  // Perform some action based on client input
-  // For example, just echo back in uppercase
-  for (int i = 0; buffer[i]; i++) {
-    buffer[i] = toupper(buffer[i]);
+  printf("debug: message from client '%s'\n", buffer);
+  char *response = handle_client_request(buffer);
+  if (!response) {
+    return NULL;
   }
 
   // Send response
-  send(client_socket, buffer, strlen(buffer), 0);
+  printf("strlen response %lu\n", strlen(response));
+  send(client_socket, response, strlen(response), 0);
 
   // Close client socket
   close(client_socket);
   printf("info: client disconnected\n");
-
   return NULL;
 }
 
 int main() {
-  hashmap = parse(KDC_CREDS_FILE);
+  hashmap = parse_file(KDC_CREDS_FILE);
   int server_fd, *new_socket;
   struct sockaddr_in address;
   socklen_t addrlen = sizeof(address);
