@@ -28,9 +28,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-// This is done to make it header only
-// TODO: Add guards to check for STEEL_HASH_H_
-// STEEL_HASH_H_ starts here
+#ifndef STEEL_HASH_H_
+#define STEEL_HASH_H_
 unsigned int Steel_Hash_SDBM(void *key);
 // Reference: http://www.cse.yorku.ca/~oz/hash.html#sdbm
 unsigned int Steel_Hash_SDBM(void *key) {
@@ -40,9 +39,10 @@ unsigned int Steel_Hash_SDBM(void *key) {
     hash = data[i] + (hash << 6) + (hash << 16) - hash;
   return hash;
 }
-// STEEL_HASH_H_ ends here
+#endif // STEEL_HASH_H_
 
-// STEEL_ERROR_H_ starts here
+#ifndef STEEL_ERROR_H_
+#define STEEL_ERROR_H_
 #include <stdio.h>
 #define Steel_Error(fmt, ...)                                                  \
   do {                                                                         \
@@ -50,7 +50,7 @@ unsigned int Steel_Hash_SDBM(void *key) {
     exit(EXIT_FAILURE);                                                        \
   } while (0)
 #define Steel_MallocError Steel_Error("memory allocation failed")
-// STEEL_ERROR_H_ ends here
+#endif // STEEL_ERROR_H_
 
 #define Steel_Hashmap_Size 4096
 
@@ -70,42 +70,54 @@ typedef struct Steel_Hashmap {
 
 Steel_Hashmap *Steel_Hashmap_Init();
 void Steel_Hashmap_Insert(Steel_Hashmap *hashmap, void *key, void *value);
-int Steel_Hashmap_Find(Steel_Hashmap *, void *);
-void *Steel_Hashmap_Lookup(Steel_Hashmap *, void *);
+int Steel_Hashmap_Find(Steel_Hashmap *hashmap, void *key);
+void *Steel_Hashmap_Lookup(Steel_Hashmap *hashmap, void *key);
 void Steel_Hashmap_Free(Steel_Hashmap *hashmap);
 
-static void *steel_dup_string(void *data) {
+static void *Steel_Dup_String(void *data);
+static int Steel_Str_Cmp(void *s1, void *s2);
+
+static void *Steel_Dup_String(void *data) {
   return (void *)strdup((char *)data);
 }
 
-static int steel_str_cmp(void *s1, void *s2) {
+static int Steel_Str_Cmp(void *s1, void *s2) {
   return strcmp((char *)s1, (char *)s2);
 }
 
+// Initializes 'Steel_Hashmap' object.
+// Must call 'Steel_Hashmap_Free' API to free it afterwards.
 Steel_Hashmap *Steel_Hashmap_Init() {
   Steel_Hashmap *hashmap = (Steel_Hashmap *)malloc(sizeof(Steel_Hashmap));
-  if (!hashmap)
+  if (!hashmap) {
     Steel_MallocError;
+  }
+  for (size_t i = 0; i < Steel_Hashmap_Size; ++i) {
+    hashmap->table[i] = NULL;
+  }
   hashmap->HashKey = &Steel_Hash_SDBM;
-  hashmap->DupKey = &steel_dup_string;
-  hashmap->DupValue = &steel_dup_string;
-  hashmap->CmpKey = &steel_str_cmp;
+  hashmap->DupKey = &Steel_Dup_String;
+  hashmap->DupValue = &Steel_Dup_String;
+  hashmap->CmpKey = &Steel_Str_Cmp;
   return hashmap;
 }
 
-// This will create a copy of key and value
+// Inserts a copy of key and value into hashmap.
+// Copy is based of 'DupKey' and 'DupValue' fields inside 'Steel_Hashmap'.
 void Steel_Hashmap_Insert(Steel_Hashmap *hashmap, void *key, void *value) {
   unsigned int hash = hashmap->HashKey(key) % Steel_Hashmap_Size;
   Steel_Hashmap_Entry *entry =
       (Steel_Hashmap_Entry *)malloc(sizeof(Steel_Hashmap_Entry));
-  if (!entry)
+  if (!entry) {
     Steel_MallocError;
+  }
   entry->key = hashmap->DupKey(key);
   entry->value = hashmap->DupValue(value);
   entry->next = hashmap->table[hash];
   hashmap->table[hash] = entry;
 }
 
+// Returns '1' if key is present in hashmap otherwise '0'.
 int Steel_Hashmap_Find(Steel_Hashmap *hashmap, void *key) {
   unsigned int hash = hashmap->HashKey(key) % Steel_Hashmap_Size;
   Steel_Hashmap_Entry *itr = hashmap->table[hash];
@@ -117,23 +129,26 @@ int Steel_Hashmap_Find(Steel_Hashmap *hashmap, void *key) {
   return 0;
 }
 
+// // Returns 'hashmap[key]' if key is present in hashmap otherwise 'NULL'.
 void *Steel_Hashmap_Lookup(Steel_Hashmap *hashmap, void *key) {
   unsigned int hash = hashmap->HashKey(key) % Steel_Hashmap_Size;
   Steel_Hashmap_Entry *itr = hashmap->table[hash];
   while (itr) {
     if (hashmap->CmpKey(itr->key, key) == 0)
-      return hashmap->DupValue(itr->value);
+      return itr->value;
     itr = itr->next;
   }
   return NULL;
 }
 
+// Frees the 'Steel_Hashmap' object.
 void Steel_Hashmap_Free(Steel_Hashmap *hashmap) {
-  if (!hashmap)
+  if (!hashmap) {
     return;
+  }
   for (size_t i = 0; i < Steel_Hashmap_Size; ++i) {
     Steel_Hashmap_Entry *entry = hashmap->table[i];
-    while (entry) {
+    while (entry != NULL) {
       Steel_Hashmap_Entry *next = entry->next;
       free(entry->key);
       free(entry->value);

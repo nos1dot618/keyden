@@ -8,6 +8,7 @@
 
 #define IP "127.0.0.1"
 #define KDC_PORT 8080
+#define CREDS_FILE SRC_DIR "creds/secret_keys.txt"
 
 #define MAX_RESPONSE_SIZE 1024 * 8
 #define MAX_FILE_PATH_SIZE 1024
@@ -15,7 +16,6 @@
 
 static State state = State_Unauthenticated;
 static char *name = "alice";
-static Steel_Hashmap *hashmap = NULL;
 static char *secret_key = NULL;
 
 static char *send_message(const char *ip, const int port, const char *message) {
@@ -61,12 +61,12 @@ int main(int argc, char *argv[]) {
     name = argv[1];
   }
 
-  char creds_filepath[MAX_FILE_PATH_SIZE] = {0};
-  snprintf(creds_filepath, sizeof(creds_filepath), SRC_DIR "creds/%s.txt",
-           name);
-
-  hashmap = parse_file(creds_filepath);
-  secret_key = (char *)Steel_Hashmap_Lookup(hashmap, "secret_key");
+  Steel_Hashmap *secret_key_hashmap = parse_file(CREDS_FILE);
+  secret_key = (char *)Steel_Hashmap_Lookup(secret_key_hashmap, name);
+  if (!secret_key) {
+    printf("error: user '%s' not found in '%s' file\n", name, CREDS_FILE);
+    exit(EXIT_FAILURE);
+  }
 
   if (state == State_Unauthenticated) {
     char message[MAX_MESSAGE_SIZE] = {0};
@@ -77,5 +77,6 @@ int main(int argc, char *argv[]) {
     free(response);
   }
 
-  return 0;
+  Steel_Hashmap_Free(secret_key_hashmap);
+  return EXIT_SUCCESS;
 }

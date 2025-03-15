@@ -10,13 +10,13 @@
 
 #define PORT 8080
 #define CONNS 5
-#define KDC_CREDS_FILE SRC_DIR "creds/kdc.txt"
+#define CREDS_FILE SRC_DIR "creds/secret_keys.txt"
 
 #define BUFFER_SIZE 1024
 #define MAX_RESPONSE_SIZE 1024 * 8
 #define MAX_VALUE_SIZE 1024
 
-static Steel_Hashmap *hashmap = NULL;
+static Steel_Hashmap *secret_key_hashmap = NULL;
 static Steel_Hashmap *nonce_hashmap = NULL;
 
 static char *handle_client_request(char *request) {
@@ -78,7 +78,7 @@ static void *handle_client(void *arg) {
 }
 
 int main() {
-  hashmap = parse_file(KDC_CREDS_FILE);
+  secret_key_hashmap = parse_file(CREDS_FILE);
   nonce_hashmap = Steel_Hashmap_Init();
   int server_fd, *new_socket;
   struct sockaddr_in address;
@@ -138,5 +138,6 @@ int main() {
 
   // Close the server socket (unreachable)
   close(server_fd);
+  Steel_Hashmap_Free(secret_key_hashmap);
   return 0;
 }
