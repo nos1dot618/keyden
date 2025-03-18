@@ -14,8 +14,22 @@ include_directories(
 
 find_package(OpenSSL REQUIRED)
 
-add_executable(server server.c)
-target_link_libraries(server OpenSSL::SSL OpenSSL::Crypto)
+add_executable(kdc kdc.c)
+target_link_libraries(kdc OpenSSL::SSL OpenSSL::Crypto)
 
 add_executable(client client.c)
 target_link_libraries(client OpenSSL::SSL OpenSSL::Crypto)
+
+enable_testing()
+
+add_executable(test_hex_bin_convertion tests/test_hex_bin_convertion.c)
+target_link_libraries(test_hex_bin_convertion OpenSSL::SSL OpenSSL::Crypto)
+add_test(NAME test_hex_bin_convertion COMMAND test_hex_bin_convertion)
+
+add_executable(test_enc_dec tests/test_enc_dec.c)
+target_link_libraries(test_enc_dec OpenSSL::SSL OpenSSL::Crypto)
+add_test(NAME test_enc_dec COMMAND test_enc_dec)
+
+add_executable(test_sim tests/test_sim.c)
+target_link_libraries(test_sim OpenSSL::SSL OpenSSL::Crypto)
+add_test(NAME test_sim COMMAND test_sim)

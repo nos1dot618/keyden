@@ -1,6 +1,7 @@
 #ifndef KEYDEN_COMMON_H_
 #define KEYDEN_COMMON_H_
 
+#include <crypto_utils.h>
 #include <hashmap.h>
 
 #define KEYS_FILE SRC_DIR "creds/secret_keys.txt"
@@ -9,6 +10,7 @@
 typedef enum {
   State_Unauthenticated,
   State_Challenge_Initiated,
+  State_Challenge_Passed,
   State_Finish,
 } State;
 
@@ -18,6 +20,12 @@ char *Hashmap_Lookup_Or_Null(Steel_Hashmap *hashmap, const char *key) {
     return NULL;
   }
   return Steel_Hashmap_Lookup(hashmap, (void *)key);
+}
+
+inline void or_free(void *ptr) {
+  if (ptr) {
+    free(ptr);
+  }
 }
 
 #endif // KEYDEN_COMMON_H_

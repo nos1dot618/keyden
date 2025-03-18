@@ -78,23 +78,16 @@ static char *handle_server_response(char *response) {
       free(request);
       return NULL;
     }
-    unsigned char *ciphertext =
-        (unsigned char *)malloc(sizeof(unsigned char) * MAX_CIPHER_SIZE);
-    unsigned char *tag =
-        (unsigned char *)malloc(sizeof(unsigned char) * MAX_CIPHER_SIZE);
-    int ciphertext_len = keyden_encrypt_aes_gcm(
-        (unsigned char *)nonce, strlen(nonce), (unsigned char *)secret_key,
-        (unsigned char *)iv, ciphertext, tag);
-    char *encrypted_nonce = convert_to_hex(ciphertext, ciphertext_len);
-    char *hex_tag = convert_to_hex(tag, TAG_SIZE);
-    free(ciphertext);
+    char *enc_nonce, *tag;
+    keyden_encrypt_wrapper(nonce, secret_key, iv, &enc_nonce, &tag);
+    snprintf(request, MAX_REQUEST_SIZE, "state=%d,name=%s,enc_nonce=%s,tag=%s",
+             state, name, enc_nonce, tag);
+    free(enc_nonce);
     free(tag);
-    snprintf(request, MAX_REQUEST_SIZE,
-             "state=%d,name=%s,encrypted_nonce=%s,tag=%s", state, name,
-             encrypted_nonce, hex_tag);
-    free(encrypted_nonce);
-    free(hex_tag);
   } break;
+  case State_Challenge_Passed:
+    exit(EXIT_SUCCESS);
+    break;
   case State_Finish:
     break;
   }
@@ -116,7 +109,7 @@ int main(int argc, char *argv[]) {
   }
   Steel_Hashmap_Free(secret_key_hashmap);
 
-  Steel_Hashmap *iv_hashmap = parse_file(KEYS_FILE);
+  Steel_Hashmap *iv_hashmap = parse_file(IVS_FILE);
   iv = strdup((char *)Steel_Hashmap_Lookup(iv_hashmap, name));
   if (!iv) {
     printf("error: user '%s' not found in '%s' file\n", name, IVS_FILE);
@@ -130,8 +123,27 @@ int main(int argc, char *argv[]) {
            name, secret_key);
 
   while (state != State_Finish) {
-    printf("debug: request '%s'\n", request);
-    char *response = send_message(IP, KDC_PORT, request);
+    { // Encrypt the request
+      char *enc_message, *tag;
+      keyden_encrypt_wrapper(request, secret_key, iv, &enc_message, &tag);
+      snprintf(request, MAX_RESPONSE_SIZE, "name=%s,cipher=%s,tag=%s", name,
+               enc_message, tag);
+      free(tag);
+      free(enc_message);
+    }
+    // Get response from server
+    char *enc_response = send_message(IP, KDC_PORT, request);
+    // Decrypt response
+    Steel_Hashmap *enc_response_hashmap = parse_string(enc_response);
+    free(enc_response);
+    char *cipher = Hashmap_Lookup_Or_Null(enc_response_hashmap, "cipher");
+    char *tag = Hashmap_Lookup_Or_Null(enc_response_hashmap, "tag");
+    if (!cipher || !tag) {
+      break;
+    }
+    char *response = keyden_decrypt_wrapper(cipher, tag, secret_key, iv);
+    Steel_Hashmap_Free(enc_response_hashmap);
+    // Handle client behaviour based on response
     printf("debug: response '%s'\n", response);
     request = handle_server_response(response);
     free(response);
