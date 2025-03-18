@@ -133,7 +133,7 @@ static char *handle_server_response(char *response) {
       return NULL;
     }
     snprintf(request, MAX_REQUEST_SIZE,
-             "name=%s,ticket_cipher=%s,ticket_tag=%s", name, ticket_cipher,
+             "name=%s,ticket_cipher=%s,ticket_tag=%s", "prnsrv", ticket_cipher,
              ticket_tag);
     port = PRNSRV_PORT;
   } break;

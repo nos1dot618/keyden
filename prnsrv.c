@@ -19,25 +19,6 @@
 static Steel_Hashmap *secret_key_hashmap = NULL;
 static Steel_Hashmap *iv_hashmap = NULL;
 
-static char *encrypt_message_helper(char *name, char *message, char *prefix) {
-  char *secret_key = strdup(Hashmap_Lookup_Or_Null(secret_key_hashmap, name));
-  char *iv = strdup(Hashmap_Lookup_Or_Null(iv_hashmap, name));
-  if (!secret_key || !iv) {
-    or_free(secret_key);
-    or_free(iv);
-    return NULL;
-  }
-  char *enc_message = (char *)malloc(sizeof(char) * MAX_RESPONSE_SIZE);
-  char *tag = (char *)malloc(sizeof(char) * MAX_RESPONSE_SIZE);
-  keyden_encrypt_wrapper(message, secret_key, iv, &enc_message, &tag);
-  char *out = (char *)malloc(sizeof(char) * MAX_RESPONSE_SIZE);
-  snprintf(out, MAX_RESPONSE_SIZE, "%scipher=%s,%stag=%s", prefix, enc_message,
-           prefix, tag);
-  free(tag);
-  free(enc_message);
-  return out;
-}
-
 static void *handle_client(void *arg) {
   int client_socket = *(int *)arg;
   free(arg); // Free allocated memory for socket descriptor
@@ -46,36 +27,33 @@ static void *handle_client(void *arg) {
 
   // Receive message from client
   read(client_socket, buffer, BUFFER_SIZE);
-
+  Steel_Hashmap *ticket_hashmap = parse_string(strdup(buffer));
+  char *client_name = strdup(Hashmap_Lookup_Or_Null(ticket_hashmap, "name"));
+  Steel_Hashmap_Free(ticket_hashmap);
   // Decrypt request
-  Steel_Hashmap *enc_request_hashmap = parse_string(buffer);
-  char *name = Hashmap_Lookup_Or_Null(enc_request_hashmap, "name");
-  char *cipher = Hashmap_Lookup_Or_Null(enc_request_hashmap, "cipher");
-  char *tag = Hashmap_Lookup_Or_Null(enc_request_hashmap, "tag");
-  // Get client secret key and IV
-  char *secret_key = Hashmap_Lookup_Or_Null(secret_key_hashmap, name);
-  char *iv = Hashmap_Lookup_Or_Null(iv_hashmap, name);
-  if (!secret_key || !iv) {
+  char *request =
+      decrypt_message_helper(secret_key_hashmap, iv_hashmap, buffer, "");
+  char *ticket = decrypt_message_helper(secret_key_hashmap, iv_hashmap, request,
+                                        "ticket_");
+  free(request);
+  printf("debug: ticket '%s'\n", ticket);
+  // Compare names
+  ticket_hashmap = parse_string(ticket);
+  free(ticket);
+  char *name = Hashmap_Lookup_Or_Null(ticket_hashmap, "name");
+  if (strcmp(client_name, name) != 0) {
+    printf("error: client verification failed: name does not match %s, %s\n",
+           client_name, name);
+    Steel_Hashmap_Free(ticket_hashmap);
     close(client_socket);
-    Steel_Hashmap_Free(enc_request_hashmap);
     return NULL;
   }
-  if (!cipher || !tag) {
-    close(client_socket);
-    printf("error: invalid request format, expected 'cipher=%%s,tag%%s'\n");
-    return NULL;
-  }
-  char *request = keyden_decrypt_wrapper(cipher, tag, secret_key, iv);
-  Steel_Hashmap_Free(enc_request_hashmap);
-  // Handle client request
-  printf("debug: request from client '%s'\n", request);
-  char *response = handle_client_request(request);
-  if (!response) {
-    return NULL;
-  }
-  // Send response
+  printf("info: client verification passed\n");
+  // Receive client text
+  char *response = NULL;
   send(client_socket, response, strlen(response), 0);
   // Close client socket
+  Steel_Hashmap_Free(ticket_hashmap);
   close(client_socket);
   printf("info: client disconnected\n");
   return NULL;

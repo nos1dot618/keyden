@@ -17,6 +17,9 @@ find_package(OpenSSL REQUIRED)
 add_executable(kdc kdc.c)
 target_link_libraries(kdc OpenSSL::SSL OpenSSL::Crypto)
 
+add_executable(prnsrv prnsrv.c)
+target_link_libraries(prnsrv OpenSSL::SSL OpenSSL::Crypto)
+
 add_executable(client client.c)
 target_link_libraries(client OpenSSL::SSL OpenSSL::Crypto)
 
