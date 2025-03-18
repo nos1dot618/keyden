@@ -22,9 +22,10 @@ char *convert_to_hex(const unsigned char *bytes, size_t size) {
 }
 
 // Encrypt using AES-GCM
-int keyden_encrypt_aes_gcm(const unsigned char *plaintext, int plaintext_len,
-                           const unsigned char *key, const unsigned char *iv,
-                           unsigned char *ciphertext, unsigned char *tag) {
+int keyden_encrypt_aes_gcm(const unsigned char *plaintext,
+                           const int plaintext_len, const unsigned char *key,
+                           const unsigned char *iv, unsigned char *ciphertext,
+                           unsigned char *tag) {
   EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
   int len, ciphertext_len = 0;
 
@@ -40,9 +41,10 @@ int keyden_encrypt_aes_gcm(const unsigned char *plaintext, int plaintext_len,
 }
 
 // Decrypt using AES-GCM
-int keyden_decrypt_aes_gcm(const unsigned char *ciphertext, int ciphertext_len,
-                           const unsigned char *key, const unsigned char *iv,
-                           const unsigned char *tag, unsigned char *plaintext) {
+int keyden_decrypt_aes_gcm(const unsigned char *ciphertext,
+                           const int ciphertext_len, const unsigned char *key,
+                           const unsigned char *iv, const unsigned char *tag,
+                           unsigned char *plaintext) {
   EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
   int len, plaintext_len = 0;
 

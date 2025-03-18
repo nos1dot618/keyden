@@ -3,9 +3,13 @@
 
 #include <hashmap.h>
 
+#define KEYS_FILE SRC_DIR "creds/secret_keys.txt"
+#define IVS_FILE SRC_DIR "creds/ivs.txt"
+
 typedef enum {
   State_Unauthenticated,
   State_Challenge_Initiated,
+  State_Finish,
 } State;
 
 char *Hashmap_Lookup_Or_Null(Steel_Hashmap *hashmap, const char *key) {

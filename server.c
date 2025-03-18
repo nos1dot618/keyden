@@ -10,7 +10,6 @@
 
 #define PORT 8080
 #define CONNS 5
-#define CREDS_FILE SRC_DIR "creds/secret_keys.txt"
 
 #define BUFFER_SIZE 1024
 #define MAX_RESPONSE_SIZE 1024 * 8
@@ -35,7 +34,8 @@ static char *handle_client_request(char *request) {
   char *response = (char *)malloc(sizeof(char) * MAX_RESPONSE_SIZE);
   response[0] = 0;
 
-  if (state == State_Unauthenticated) {
+  switch (state) {
+  case State_Unauthenticated: {
     // Generate nonce for 'challenge response protocol'
     unsigned char nonce_bytes[MAX_VALUE_SIZE];
     keyden_gen_rand_key(nonce_bytes, KEY_SIZE);
@@ -45,8 +45,10 @@ static char *handle_client_request(char *request) {
     // Encrypt the response
     snprintf(response, MAX_RESPONSE_SIZE, "state=%d,nonce=%s",
              State_Challenge_Initiated, nonce);
-    printf("response '%s'\n", response);
     free(nonce);
+  } break;
+  case State_Challenge_Initiated: {
+  } break;
   }
 
   return response;
@@ -61,14 +63,13 @@ static void *handle_client(void *arg) {
 
   // Receive message from client
   read(client_socket, buffer, BUFFER_SIZE);
-  printf("debug: message from client '%s'\n", buffer);
+  printf("debug: request from client '%s'\n", buffer);
   char *response = handle_client_request(buffer);
   if (!response) {
     return NULL;
   }
 
   // Send response
-  printf("strlen response %lu\n", strlen(response));
   send(client_socket, response, strlen(response), 0);
 
   // Close client socket
@@ -78,7 +79,7 @@ static void *handle_client(void *arg) {
 }
 
 int main() {
-  secret_key_hashmap = parse_file(CREDS_FILE);
+  secret_key_hashmap = parse_file(KEYS_FILE);
   nonce_hashmap = Steel_Hashmap_Init();
   int server_fd, *new_socket;
   struct sockaddr_in address;
