@@ -20,25 +20,6 @@ static Steel_Hashmap *secret_key_hashmap = NULL;
 static Steel_Hashmap *iv_hashmap = NULL;
 static Steel_Hashmap *nonce_hashmap = NULL;
 
-static char *encrypt_message_helper(char *name, char *message, char *prefix) {
-  char *secret_key = strdup(Hashmap_Lookup_Or_Null(secret_key_hashmap, name));
-  char *iv = strdup(Hashmap_Lookup_Or_Null(iv_hashmap, name));
-  if (!secret_key || !iv) {
-    or_free(secret_key);
-    or_free(iv);
-    return NULL;
-  }
-  char *enc_message = (char *)malloc(sizeof(char) * MAX_RESPONSE_SIZE);
-  char *tag = (char *)malloc(sizeof(char) * MAX_RESPONSE_SIZE);
-  keyden_encrypt_wrapper(message, secret_key, iv, &enc_message, &tag);
-  char *out = (char *)malloc(sizeof(char) * MAX_RESPONSE_SIZE);
-  snprintf(out, MAX_RESPONSE_SIZE, "%scipher=%s,%stag=%s", prefix, enc_message,
-           prefix, tag);
-  free(tag);
-  free(enc_message);
-  return out;
-}
-
 static char *handle_client_request(char *request) {
   Steel_Hashmap *client_hashmap = parse_string(request);
 
@@ -79,7 +60,8 @@ static char *handle_client_request(char *request) {
     char *plain_response = (char *)malloc(sizeof(char) * MAX_RESPONSE_SIZE);
     snprintf(plain_response, MAX_RESPONSE_SIZE, "state=%d,nonce=%s",
              State_Challenge_Initiated, nonce);
-    response = encrypt_message_helper(name, plain_response, "");
+    response = encrypt_message_helper(secret_key_hashmap, iv_hashmap, name,
+                                      plain_response, "");
     free(plain_response);
     free(nonce);
   } break;
@@ -117,12 +99,14 @@ static char *handle_client_request(char *request) {
     char *plain_response = (char *)malloc(sizeof(char) * MAX_RESPONSE_SIZE);
     snprintf(plain_response, MAX_RESPONSE_SIZE, "name=%s,shared_key=%s", name,
              shared_key);
-    char *ticket = encrypt_message_helper("prnsrv", plain_response, "ticket_");
+    char *ticket = encrypt_message_helper(secret_key_hashmap, iv_hashmap,
+                                          "prnsrv", plain_response, "ticket_");
     printf("debug: %s\n", ticket);
     // Encrypt response
     snprintf(plain_response, MAX_RESPONSE_SIZE, "state=%d,shared_key=%s,%s",
              State_Challenge_Passed, shared_key, ticket);
-    response = encrypt_message_helper(name, plain_response, "");
+    response = encrypt_message_helper(secret_key_hashmap, iv_hashmap, name,
+                                      plain_response, "");
     free(plain_response);
     free(ticket);
     free(shared_key);
@@ -142,25 +126,8 @@ static void *handle_client(void *arg) {
   // Receive message from client
   read(client_socket, buffer, BUFFER_SIZE);
   // Decrypt request
-  Steel_Hashmap *enc_request_hashmap = parse_string(buffer);
-  char *name = Hashmap_Lookup_Or_Null(enc_request_hashmap, "name");
-  char *cipher = Hashmap_Lookup_Or_Null(enc_request_hashmap, "cipher");
-  char *tag = Hashmap_Lookup_Or_Null(enc_request_hashmap, "tag");
-  // Get client secret key and IV
-  char *secret_key = Hashmap_Lookup_Or_Null(secret_key_hashmap, name);
-  char *iv = Hashmap_Lookup_Or_Null(iv_hashmap, name);
-  if (!secret_key || !iv) {
-    close(client_socket);
-    Steel_Hashmap_Free(enc_request_hashmap);
-    return NULL;
-  }
-  if (!cipher || !tag) {
-    close(client_socket);
-    printf("error: invalid request format, expected 'cipher=%%s,tag%%s'\n");
-    return NULL;
-  }
-  char *request = keyden_decrypt_wrapper(cipher, tag, secret_key, iv);
-  Steel_Hashmap_Free(enc_request_hashmap);
+  char *request =
+      decrypt_message_helper(secret_key_hashmap, iv_hashmap, buffer, "");
   // Handle client request
   printf("debug: request from client '%s'\n", request);
   char *response = handle_client_request(request);
