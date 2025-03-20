@@ -104,7 +104,13 @@ void keyden_encrypt_wrapper(const char *plaintext, const char *key_hex,
       keyden_encrypt_aes_gcm((unsigned char *)plaintext, plaintext_len, key_bin,
                              iv_bin, ciphertext, tag);
   // Cleanup
+  if (*ciphertext_hex) {
+	  free(*ciphertext_hex);
+  }
   *ciphertext_hex = bin2hex(ciphertext, ciphertext_len);
+  if (*tag_hex) {
+	  free(*tag_hex);
+  }
   *tag_hex = bin2hex(tag, TAG_SIZE);
   free(key_bin);
   free(iv_bin);

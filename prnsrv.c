@@ -3,6 +3,7 @@
 #include <creds_parser.h>
 #include <crypto_utils.h>
 #include <hashmap.h>
+#include <prnsrv_utils.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,7 +25,6 @@ static void *handle_client(void *arg) {
   free(arg); // Free allocated memory for socket descriptor
   char buffer[BUFFER_SIZE];
   memset(buffer, 0, BUFFER_SIZE);
-
   // Receive message from client
   read(client_socket, buffer, BUFFER_SIZE);
   Steel_Hashmap *ticket_hashmap = parse_string(strdup(buffer));
@@ -49,9 +49,16 @@ static void *handle_client(void *arg) {
     return NULL;
   }
   printf("info: client verification passed\n");
-  // Receive client text
-  char *response = NULL;
-  send(client_socket, response, strlen(response), 0);
+  // Receive client text for PDF convertion
+  memset(buffer, 0, BUFFER_SIZE);
+  read(client_socket, buffer, BUFFER_SIZE);
+  printf("debug: client pdf text '%s'\n", buffer);
+  // Convert to PDF
+  char *pdf_data;
+  size_t pdf_size;
+  text_to_pdf(buffer, (unsigned char **)&pdf_data, &pdf_size);
+  send(client_socket, &pdf_size, sizeof(size_t), 0);
+  send(client_socket, pdf_data, pdf_size, 0);
   // Close client socket
   Steel_Hashmap_Free(ticket_hashmap);
   close(client_socket);

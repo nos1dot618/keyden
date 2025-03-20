@@ -40,9 +40,10 @@ static char *encrypt_message_helper(Steel_Hashmap *secret_key_hashmap,
     or_free(iv);
     return NULL;
   }
-  char *enc_message = (char *)malloc(sizeof(char) * MAX_MESSAGE_SIZE);
-  char *tag = (char *)malloc(sizeof(char) * MAX_MESSAGE_SIZE);
+  char *enc_message = NULL, *tag = NULL;
   keyden_encrypt_wrapper(message, secret_key, iv, &enc_message, &tag);
+  free(secret_key);
+  free(iv);
   char *out = (char *)malloc(sizeof(char) * MAX_MESSAGE_SIZE);
   snprintf(out, MAX_MESSAGE_SIZE, "name=%s,%scipher=%s,%stag=%s", name, prefix,
            enc_message, prefix, tag);

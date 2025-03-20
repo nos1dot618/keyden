@@ -12,9 +12,12 @@
 #define PRNSRV_PORT 8081
 
 #define MAX_RESPONSE_SIZE 1024 * 8
+#define PDF_BUFFER_SIZE 40960
 #define MAX_FILE_PATH_SIZE 1024
 #define MAX_REQUEST_SIZE 1024
 #define MAX_CIPHER_SIZE 256
+#define PDF_TEXT "hey convert this to pdf"
+#define OUT_FILE "output.pdf"
 
 static State state = State_Unauthenticated;
 static int port = KDC_PORT;
@@ -88,16 +91,28 @@ static char *send_message_to_prnsrv(const char *ip, const char *message) {
   }
 
   // Send message
-  send(sock, message, strlen(message), 0);
+  send(sock, message, MAX_REQUEST_SIZE, 0);
+  // Verification pased
+  // TODO: Encrypt
+  send(sock, PDF_TEXT, strlen(PDF_TEXT), 0);
 
   // Receive response
-  char *buffer = (char *)malloc(sizeof(char) * MAX_RESPONSE_SIZE);
-  memset(buffer, 0, MAX_RESPONSE_SIZE);
-  read(sock, buffer, MAX_RESPONSE_SIZE);
+  char *buffer = (char *)malloc(sizeof(char) * PDF_BUFFER_SIZE);
+  memset(buffer, 0, PDF_BUFFER_SIZE);
+  size_t pdf_size;
+  read(sock, &pdf_size, sizeof(size_t));
+  read(sock, buffer, pdf_size);
+
+  // Save to a PDF file for testing
+  FILE *fp = fopen(OUT_FILE, "wb");
+  fwrite(buffer, 1, pdf_size, fp);
+  fclose(fp);
 
   // Close socket
   close(sock);
-  return buffer;
+  free(buffer);
+  printf("info: PDF of size '%lu bytes' saved to '%s'\n", pdf_size, OUT_FILE);
+  return NULL;
 }
 
 static char *handle_server_response(char *response) {
@@ -165,7 +180,7 @@ int main(int argc, char *argv[]) {
   }
 
   request = (char *)malloc(sizeof(char) * MAX_REQUEST_SIZE);
-  request[0] = 0;
+  memset(request, 0, MAX_REQUEST_SIZE);
   snprintf(request, MAX_REQUEST_SIZE, "state=%d,name=%s", state, name);
 
   while (state != State_Finish) {
@@ -179,6 +194,9 @@ int main(int argc, char *argv[]) {
     char *enc_response = (port == KDC_PORT)
                              ? send_message(IP, port, request)
                              : send_message_to_prnsrv(IP, request);
+    if (!enc_response) {
+      goto Cleanup;
+    }
     // Decrypt response
     char *response = decrypt_message_helper(secret_key_hashmap, iv_hashmap,
                                             enc_response, "");
@@ -186,8 +204,9 @@ int main(int argc, char *argv[]) {
     printf("debug: response '%s'\n", response);
     request = handle_server_response(response);
     free(response);
+    free(enc_response);
   }
-
+Cleanup:
   free(request);
   free(secret_key);
   free(iv);
