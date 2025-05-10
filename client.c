@@ -26,6 +26,7 @@ static char *secret_key = NULL;
 static char *iv = NULL;
 static char *request = NULL;
 static char *prnsrv_key = NULL;
+static char *out_filepath = OUT_FILE;
 
 static char *send_message(const char *ip, const int port, const char *message) {
   int sock;
@@ -104,14 +105,14 @@ static char *send_message_to_prnsrv(const char *ip, const char *message) {
   read(sock, buffer, pdf_size);
 
   // Save to a PDF file for testing
-  FILE *fp = fopen(OUT_FILE, "wb");
+  FILE *fp = fopen(out_filepath, "wb");
   fwrite(buffer, 1, pdf_size, fp);
   fclose(fp);
 
   // Close socket
   close(sock);
   free(buffer);
-  printf("info: PDF of size '%lu bytes' saved to '%s'\n", pdf_size, OUT_FILE);
+  printf("info: PDF of size '%lu bytes' saved to '%s'\n", pdf_size, out_filepath);
   return NULL;
 }
 
@@ -163,6 +164,10 @@ static char *handle_server_response(char *response) {
 int main(int argc, char *argv[]) {
   if (argc > 1) {
     name = argv[1];
+  }
+
+  if (argc > 2) {
+    out_filepath = argv[2];
   }
 
   Steel_Hashmap *secret_key_hashmap = parse_file(KEYS_FILE);
