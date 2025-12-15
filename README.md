@@ -1,10 +1,12 @@
 ### Demo
+
 ![](resources/demo.png)
 ![](resources/pdf.png)
 
 ---
 
 ### Overview
+
 1. The client sends a request to the KDC, stating that it wants to be authenticated.
 2. The KDC responds with a challenge by sending the client a nonce and expects to receive back an encrypted nonce using the client's `secret_key`.
 3. The client receives the challenge, encrypts the nonce as instructed, and sends the encrypted nonce back to the KDC.
@@ -20,9 +22,9 @@
 13. `PrnSrv` sends the PDF size along with the PDF data itself to the client.
 14. The client saves the PDF data to a file.
 
----
 
 ### P.S.
+
 All communication mentioned above is encrypted using:
 - The `client-KDC` shared secret,
 - The `KDC-PrnSrv` shared secret,
@@ -30,19 +32,20 @@ All communication mentioned above is encrypted using:
 
 These secrets ensure secure communication between the `client` and `KDC`, `KDC` and `PrnSrv`, and `client` and `PrnSrv`, respectively.
 
-This protocol is heavily inspired by **Kerberos**.
-
----
+> This protocol is heavily inspired by **Kerberos**.
 
 ### Getting Started
-```bash
+
+```shell
 mkdir build
 cd build
 cmake ..
 make
 ```
+
 > Launch three shell instances: run `./kdc` in the first, `./prnsrv` in the second, and `./client` in the third for testing.
 
 ### References
-- [socket-server-client-c - ninthcircle](https://gitlab.com/-/snippets/4826781)
-- [steel/hashmap.h - ninthcircle](https://gitlab.com/ninthcircle/steel/-/raw/master/hashmap.h)
+
+- [socket-server-client-c - nos1dot618](https://github.com/nos1dot618/socket-server-client-c)
+- [steel/hashmap.h - nos1dot618](https://raw.githubusercontent.com/nos1dot618/steel/refs/heads/master/hashmap.h)
